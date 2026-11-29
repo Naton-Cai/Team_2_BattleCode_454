@@ -88,19 +88,44 @@ public class BabyRat {
    * @return true if a bite was issued
    */
   static boolean attack(RobotController rc) throws GameActionException {
+    boolean backstabbing = rc.getBackstabbingTeam() != null;
+    if (rc.getRoundNum() >= Config.BACKSTAB_ROUND) {
+      backstabbing = true;
+    }
     boolean canBackstab = backstabbing;
+    Direction direction = rc.getDirection();
+    MapLocation center = rc.getLocation();
+    MapLocation forward = center.add(direction);
+    MapLocation left = center.add(direction.rotateLeft());
+    MapLocation right = center.add(direction.rotateRight());
+
+    MapLocation enemyKing = findEnemyKing(rc);
+
     if (enemyKing != null) {
       canBackstab |= inKingBiteRange(rc.getLocation(), enemyKing);
     }
-
     if (tryAttackAt(rc, forward, canBackstab)
-            || tryAttackAt(rc, left, canBackstab)
-            || tryAttackAt(rc, right, canBackstab)) {
+        || tryAttackAt(rc, left, canBackstab)
+        || tryAttackAt(rc, right, canBackstab)) {
       attackedThisTurn = true;
       return true;
     }
 
     return false;
+  }
+
+  /**
+   * senses for enemy rat kings
+   */
+  static MapLocation findEnemyKing(RobotController rc) throws GameActionException {
+    RobotInfo[] nearby = rc.senseNearbyRobots(-1, rc.getTeam().opponent());
+
+    for (RobotInfo robot : nearby) {
+      if (robot.getType() == UnitType.RAT_KING) {
+        return robot.getLocation();
+      }
+    }
+    return null;
   }
 
   /**
