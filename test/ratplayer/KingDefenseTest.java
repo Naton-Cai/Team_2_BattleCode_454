@@ -1,7 +1,6 @@
 package ratplayer;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import battlecode.common.Direction;
@@ -75,34 +74,6 @@ public class KingDefenseTest {
             "squeak:" + (KingDefense.DEFEND | KingFormation.pack(new MapLocation(11, 8))),
             "squeak:" + (KingDefense.DEFEND | KingFormation.pack(new MapLocation(11, 11)))),
         calls(rc, "squeak:"));
-  }
-
-  @Test
-  public void kingMeasuresCatDistanceFromItsAsymmetricFootprint() throws Exception {
-    TestRobotController rc = king();
-    rc.setBackstabbingTeam(null);
-    // A west cat reaches x=5 and qualifies. An east cat beginning at x=12 is too far.
-    rc.setNearbyRobotsOnTeam(
-        new RobotInfo[] {cat(new MapLocation(4, 8)), cat(new MapLocation(12, 8))});
-    RatKing.run(rc);
-    assertEquals(
-        List.of("squeak:" + (KingDefense.DEFEND_CAT | KingFormation.pack(new MapLocation(5, 8)))),
-        calls(rc, "squeak:"));
-  }
-
-  @Test
-  public void lowHealthCatResponseTakesPriorityOverAReportedCat() throws Exception {
-    Config.BABY_CAT_RESPONSE_STRATEGY = Config.CatResponseStrategy.BLOCK_AND_FLEE_WHEN_LOW_HEALTH;
-    Message report = new Message(KingDefense.DEFEND_CAT | KingFormation.pack(EAST), 2, 20, WEST);
-    TestRobotController rc = baby(report);
-    RobotInfo cat = cat(EAST);
-    rc.setNearbyRobots(new RobotInfo[] {cat});
-    rc.setRobotAtLocation(cat);
-    rc.setHealth(Config.BABY_CAT_FLEE_HEALTH);
-    // A direct intercept must leave both the bite and movement for the normal cat policy.
-    assertFalse(KingDefense.intercept(rc, report));
-    assertTrue(calls(rc, "attack:").isEmpty());
-    assertEquals(0, rc.moveCount());
   }
 
   @Test
@@ -229,10 +200,6 @@ public class KingDefenseTest {
 
   private static RobotInfo rat(int id, Team team, int hp, MapLocation loc) {
     return new RobotInfo(id, team, UnitType.BABY_RAT, hp, loc, Direction.NORTH, 0, 0, null);
-  }
-
-  private static RobotInfo cat(MapLocation loc) {
-    return new RobotInfo(24, Team.NEUTRAL, UnitType.CAT, 4000, loc, Direction.NORTH, 0, 0, null);
   }
 
   private static List<String> calls(TestRobotController rc, String prefix) {

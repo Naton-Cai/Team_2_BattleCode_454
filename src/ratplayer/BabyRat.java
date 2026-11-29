@@ -4,7 +4,6 @@ import battlecode.common.Direction;
 import battlecode.common.GameActionException;
 import battlecode.common.MapInfo;
 import battlecode.common.MapLocation;
-import battlecode.common.Message;
 import battlecode.common.RobotController;
 import battlecode.common.RobotInfo;
 import battlecode.common.UnitType;
@@ -65,21 +64,21 @@ public class BabyRat {
       boolean acted = false;
       switch (actions[i]) {
         case ATTACK:
-          Message call = intercepted ? null : KingDefense.findCall(rc);
-          if (call != null) {
-            intercepted = KingDefense.intercept(rc, call);
+          MapLocation threat = intercepted ? null : KingDefense.findCall(rc);
+          if (threat != null) {
+            intercepted = KingDefense.intercept(rc, threat);
             if (attackedThisTurn) {
               return intercepted;
             }
           }
           // A defense turn can reveal a cat. Keep the fallback bite on cats in that case.
-          acted = attack(rc, intercepted && hasCatResponse(rc, false));
+          acted = attack(rc, intercepted && hasCatResponse(rc));
           break;
         case TRAP:
           acted = Trap.placeTrap(rc);
           break;
         case DIG_DIRT:
-          if (hasCatResponse(rc, false)) {
+          if (hasCatResponse(rc)) {
             break;
           }
           acted = digDirt(rc);
@@ -184,10 +183,10 @@ public class BabyRat {
   /**
    * A visible cat takes priority when the configured policy calls for a dirt block and escape.
    */
-  static boolean hasCatResponse(RobotController rc, boolean targetingCat) {
+  static boolean hasCatResponse(RobotController rc) {
     switch (Config.BABY_CAT_RESPONSE_STRATEGY) {
       case BITE_THEN_BLOCK_AND_FLEE:
-        return !targetingCat && Cats.detectCats(rc).length > 0;
+        return Cats.detectCats(rc).length > 0;
       case BLOCK_AND_FLEE_WHEN_LOW_HEALTH:
         return rc.getHealth() <= Config.BABY_CAT_FLEE_HEALTH && Cats.detectCats(rc).length > 0;
       case NONE:
@@ -221,17 +220,16 @@ public class BabyRat {
       return false;
     }
 
-    int cheeseToSpend = isCat ? catBiteCheese(rc, backstabbing) : 0;
+    int cheeseToSpend = 0;
+    if (isCat) {
+      int maxCheese = backstabbing ? 3 : 7;
+      cheeseToSpend = Math.min(maxCheese, rc.getRawCheese() + rc.getGlobalCheese());
+    }
     if (!rc.canAttack(location, cheeseToSpend)) {
       return false;
     }
     rc.attack(location, cheeseToSpend);
     return true;
-  }
-
-  /** Uses the existing cat bite spend for the current cooperation state. */
-  static int catBiteCheese(RobotController rc, boolean backstabbing) {
-    return Math.min(backstabbing ? 3 : 7, rc.getRawCheese() + rc.getGlobalCheese());
   }
 
   // handles our baby rat movement logic

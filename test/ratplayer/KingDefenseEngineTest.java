@@ -187,32 +187,25 @@ public class KingDefenseEngineTest {
   }
 
   @Test
-  public void cooperativeWorkerTurnsStepsAndBitesCatOnTheCallRound() {
-    MapLocation helper = new MapLocation(10, 8);
-    MapLocation cat = new MapLocation(10, 10);
-    MapLocation opposingRat = new MapLocation(8, 10);
+  public void kingFleesCatWithoutCallingWorkersEvenAfterBackstab() {
+    MapLocation helper = new MapLocation(8, 11);
+    MapLocation cat = new MapLocation(10, 8);
     start(
         Team.A,
         classes(),
         new NullControlProvider(),
         cat,
         body(1, Team.A, UnitType.RAT_KING, KING, Direction.NORTH),
-        body(2, Team.A, UnitType.BABY_RAT, helper, Direction.EAST),
-        body(3, Team.B, UnitType.RAT_KING, new MapLocation(17, 17), Direction.SOUTH),
-        body(4, Team.B, UnitType.BABY_RAT, opposingRat, Direction.SOUTH));
-    InternalRobot worker = robot(2);
-    int catHealth = robot(5).getHealth();
-    // The worker starts out of bite range and facing away from both threats.
-    assertFalse(worker.getController().canSenseLocation(cat));
-    round("cooperative cat interception");
-
-    Message[] calls = worker.getController().readSqueaks(1);
-    assertEquals(1, calls.length);
-    assertEquals(KingDefense.DEFEND_CAT | KingFormation.pack(cat), calls[0].getBytes());
-    assertEquals(helper.add(Direction.NORTH), worker.getLocation());
-    assertTrue("The worker bites the cat after its step", robot(5).getHealth() < catHealth);
-    assertEquals(100, robot(4).getHealth());
-    assertNull(worker.getController().getBackstabbingTeam());
+        body(2, Team.A, UnitType.BABY_RAT, helper, Direction.NORTH),
+        body(3, Team.B, UnitType.RAT_KING, new MapLocation(17, 17), Direction.SOUTH));
+    world.backstab(Team.B);
+    InternalRobot king = robot(1);
+    // The king can retreat one tile and still be close enough to the cat to have called.
+    king.setMovementCooldownTurns(0);
+    round("retreat from cat after backstab");
+    assertEquals(KING.add(Direction.WEST), king.getLocation());
+    assertEquals(0, king.getSentMessagesCount());
+    assertEquals(0, robot(2).getController().readSqueaks(1).length);
   }
 
   @Test
@@ -234,7 +227,7 @@ public class KingDefenseEngineTest {
     round("cooperative cat damage");
     assertTrue(robot(1).getHealth() < kingHP);
     assertNull(robot(1).getController().getBackstabbingTeam());
-    assertEquals(1, robot(1).getSentMessagesCount());
+    assertEquals(0, robot(1).getSentMessagesCount());
 
     world.backstab(Team.B);
     robot(2).setActionCooldownTurns(0);
