@@ -463,11 +463,11 @@ final class KingFormation {
   }
 
   /** Sent this round or last round. Robots that act earlier in a round squeak "last round". */
-  private static boolean isRecent(int now, Message message) {
+  static boolean isRecent(int now, Message message) {
     return message.getRound() >= now - 1 && message.getRound() <= now;
   }
 
-  private static int tagOf(int payload) {
+  static int tagOf(int payload) {
     return payload & ~TILE_MASK;
   }
 

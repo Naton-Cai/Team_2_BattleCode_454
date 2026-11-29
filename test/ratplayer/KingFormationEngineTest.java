@@ -8,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 
 import battlecode.common.Direction;
 import battlecode.common.MapLocation;
+import battlecode.common.Message;
 import battlecode.common.RobotInfo;
 import battlecode.common.Team;
 import battlecode.common.UnitType;
@@ -225,6 +226,31 @@ public class KingFormationEngineTest {
       result[i] = new MapLocation(8 + i % 3, 6 + i / 3);
     }
     return result;
+  }
+
+  @Test
+  public void chosenBirthUsesKingsOnlySqueakWhenDefenseWouldAlsoCall() throws Exception {
+    start();
+    cheese(100);
+    round(); // Initialize instrumented robot classes on their own turn first.
+    InternalRobot king = world.getObjectInfo().getRobotByID(1);
+    MapLocation threat = king.getLocation().translate(3, 0);
+    // The threat is close enough to call about, but outside bite range. The king can spawn.
+    world.spawnRobot(200, UnitType.BABY_RAT, threat, Direction.WEST, 0, Team.B);
+    robotClass(1, "ratplayer.RatKing").getMethod("requestKingFormation").invoke(null);
+    cheese(2000);
+    round();
+
+    assertEquals(1, king.getSentMessagesCount());
+    for (InternalRobot robot : world.getAllRobots(Team.A, 0)) {
+      if (robot.getType() == UnitType.BABY_RAT) {
+        Message[] calls = robot.getController().readSqueaks(world.getCurrentRound());
+        assertEquals(1, calls.length);
+        assertEquals(KingFormation.CHOSEN, KingFormation.tagOf(calls[0].getBytes()));
+        return;
+      }
+    }
+    throw new AssertionError("Expected a chosen newborn");
   }
 
   /** Spawn volunteers, request a formation with cap zero, and return the chosen's ID. */

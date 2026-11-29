@@ -47,30 +47,39 @@ public class BabyRat {
     }
     Trap.updateStartofBackStabbing(rc);
     pickUpCheese(rc);
-    tryConfiguredActions(rc);
+    boolean intercepted = tryConfiguredActions(rc);
     boolean fled = respondToCats(rc);
-    if (!fled) {
+    if (!fled && !intercepted) {
       move(rc);
     }
   }
 
   /**
    * Tries each action in {@link Config#BABY_ACTION_ORDER} and stops after the first success. An
-   * omitted action does not run.
+   * omitted action does not run. Returns whether defense handled normal movement.
    */
-  static void tryConfiguredActions(RobotController rc) throws GameActionException {
+  static boolean tryConfiguredActions(RobotController rc) throws GameActionException {
+    boolean intercepted = false;
     Config.BabyAction[] actions = Config.BABY_ACTION_ORDER;
     for (int i = 0; i < actions.length; i++) {
       boolean acted = false;
       switch (actions[i]) {
         case ATTACK:
-          acted = attack(rc);
+          MapLocation threat = intercepted ? null : KingDefense.findCall(rc);
+          if (threat != null) {
+            intercepted = KingDefense.intercept(rc, threat);
+            if (attackedThisTurn) {
+              return intercepted;
+            }
+          }
+          // A defense turn can reveal a cat. Keep the fallback bite on cats in that case.
+          acted = attack(rc, intercepted && hasCatResponse(rc));
           break;
         case TRAP:
           acted = Trap.placeTrap(rc);
           break;
         case DIG_DIRT:
-          if (shouldSkipDigForCatResponse(rc)) {
+          if (hasCatResponse(rc)) {
             break;
           }
           acted = digDirt(rc);
@@ -80,6 +89,7 @@ public class BabyRat {
         break;
       }
     }
+    return intercepted;
   }
 
   /**
@@ -88,25 +98,35 @@ public class BabyRat {
    * @return true if a bite was issued
    */
   static boolean attack(RobotController rc) throws GameActionException {
-    boolean backstabbing = rc.getBackstabbingTeam() != null;
-    if (rc.getRoundNum() >= Config.BACKSTAB_ROUND) {
-      backstabbing = true;
-    }
+    return attack(rc, false);
+  }
+
+  private static boolean attack(RobotController rc, boolean catsOnly) throws GameActionException {
+    boolean backstabbing = backstabbing(rc);
     boolean canBackstab = backstabbing;
     Direction direction = rc.getDirection();
     MapLocation center = rc.getLocation();
     MapLocation forward = center.add(direction);
     MapLocation left = center.add(direction.rotateLeft());
     MapLocation right = center.add(direction.rotateRight());
-
     MapLocation enemyKing = findEnemyKing(rc);
-
     if (enemyKing != null) {
       canBackstab |= inKingBiteRange(rc.getLocation(), enemyKing);
+      // Prefer an attack tile in the opposing king's footprint. The cats-only fallback still
+      // rejects this target after defense has already intercepted a threat.
+      if (!catsOnly
+          && (inKingFootprint(forward, enemyKing) && tryAttackAt(rc, forward, canBackstab, false)
+              || inKingFootprint(left, enemyKing) && tryAttackAt(rc, left, canBackstab, false)
+              || inKingFootprint(right, enemyKing)
+                  && tryAttackAt(rc, right, canBackstab, false))) {
+        attackedThisTurn = true;
+        return true;
+      }
     }
-    if (tryAttackAt(rc, forward, canBackstab)
-        || tryAttackAt(rc, left, canBackstab)
-        || tryAttackAt(rc, right, canBackstab)) {
+    // check starting from center, then left ,than right for targets.
+    if (tryAttackAt(rc, forward, canBackstab, catsOnly)
+        || tryAttackAt(rc, left, canBackstab, catsOnly)
+        || tryAttackAt(rc, right, canBackstab, catsOnly)) {
       attackedThisTurn = true;
       return true;
     }
@@ -187,17 +207,14 @@ public class BabyRat {
   }
 
   /**
-   * Generic digging yields the action when this strategy wants it for a visible-cat dirt block.
+   * A visible cat takes priority when the configured policy calls for a dirt block and escape.
    */
-  static boolean shouldSkipDigForCatResponse(RobotController rc) {
-    if (Cats.detectCats(rc).length == 0) {
-      return false;
-    }
+  static boolean hasCatResponse(RobotController rc) {
     switch (Config.BABY_CAT_RESPONSE_STRATEGY) {
       case BITE_THEN_BLOCK_AND_FLEE:
-        return true;
+        return Cats.detectCats(rc).length > 0;
       case BLOCK_AND_FLEE_WHEN_LOW_HEALTH:
-        return rc.getHealth() <= Config.BABY_CAT_FLEE_HEALTH;
+        return rc.getHealth() <= Config.BABY_CAT_FLEE_HEALTH && Cats.detectCats(rc).length > 0;
       case NONE:
       default:
         return false;
@@ -213,7 +230,8 @@ public class BabyRat {
     return Dirt.digInVisionCone(rc);
   }
 
-  private static boolean tryAttackAt(RobotController rc, MapLocation location, boolean backstabbing)
+  private static boolean tryAttackAt(
+      RobotController rc, MapLocation location, boolean backstabbing, boolean catsOnly)
       throws GameActionException {
     if (!rc.canSenseRobotAtLocation(location)) {
       return false;
@@ -224,12 +242,10 @@ public class BabyRat {
     }
     boolean isCat = target.getType() == UnitType.CAT;
     boolean isRat = target.getType() == UnitType.BABY_RAT || target.getType() == UnitType.RAT_KING;
-    if (!isCat && (!backstabbing || !isRat || target.getTeam() == rc.getTeam())) {
+    if (!isCat && (catsOnly || !backstabbing || !isRat || target.getTeam() == rc.getTeam())) {
       return false;
     }
 
-    // Determines cheese spend; increasing cat bite strength improves the team's points.
-    // spending 3-7 cheese will optimize our points gain when attacking a cat.
     int cheeseToSpend = 0;
     if (isCat) {
       int maxCheese = backstabbing ? 3 : 7;
@@ -312,6 +328,10 @@ public class BabyRat {
     int chebyshev = Math.max(dx, dy);
     int kingRadius = (UnitType.RAT_KING.size - 1) / 2;
     return chebyshev <= 1 + kingRadius;
+  }
+
+  private static boolean inKingFootprint(MapLocation location, MapLocation kingCenter) {
+    return Math.max(Math.abs(location.x - kingCenter.x), Math.abs(location.y - kingCenter.y)) <= 1;
   }
 
   /**
