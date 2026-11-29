@@ -86,6 +86,7 @@ public class RatKing {
       Dirt.digAroundKing(rc);
     }
     updateKingSpawn(rc);
+    KingDefense.call(rc);
   }
 
   /** Fix the king target once at the spawn round, then keep requesting until it is met. */
