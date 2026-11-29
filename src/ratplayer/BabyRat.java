@@ -88,21 +88,18 @@ public class BabyRat {
    * @return true if a bite was issued
    */
   static boolean attack(RobotController rc) throws GameActionException {
-    boolean backstabbing = backstabbing(rc);
-    // a baby rat can attack the 3 tiles in front of it without having to turn so we should check
-    // all 3 tiles for valid targets.
-    Direction direction = rc.getDirection();
-    MapLocation center = rc.getLocation();
-    MapLocation forward = center.add(direction);
-    MapLocation left = center.add(direction.rotateLeft());
-    MapLocation right = center.add(direction.rotateRight());
-    // check starting from center, then left ,than right for targets.
-    if (tryAttackAt(rc, forward, backstabbing)
-        || tryAttackAt(rc, left, backstabbing)
-        || tryAttackAt(rc, right, backstabbing)) {
+    boolean canBackstab = backstabbing;
+    if (enemyKing != null) {
+      canBackstab |= inKingBiteRange(rc.getLocation(), enemyKing);
+    }
+
+    if (tryAttackAt(rc, forward, canBackstab)
+            || tryAttackAt(rc, left, canBackstab)
+            || tryAttackAt(rc, right, canBackstab)) {
       attackedThisTurn = true;
       return true;
     }
+
     return false;
   }
 
