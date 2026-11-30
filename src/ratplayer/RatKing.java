@@ -17,6 +17,9 @@ public class RatKing {
   static boolean locationPublished;
   private static final Direction[] openDirections = new Direction[8];
   private static final int[] openWeights = new int[8];
+  private static final int[] spawnRingOffsets = {
+    1, -1, 4, -4, 2, -2, 3, -3, 5, -5, 6, -6, 7, -7, 8
+  };
 
   // A bit per map tile records mine discoveries, not terrain or routes (spec v1.2.6 pp.6,18).
   private static final long[] seenMines = new long[GameConstants.MAP_MAX_HEIGHT];
@@ -127,16 +130,16 @@ public class RatKing {
    * @return true if this policy handled movement
    */
   static boolean biteThenBlockAndFlee(RobotController rc) throws GameActionException {
-    RobotInfo cat = Cats.nearestVisibleCat(rc);
-    if (cat == null) {
+    RobotInfo threat = nearestVisibleFleeThreat(rc);
+    if (threat == null) {
       return false;
     }
     if (!locationPublished) {
       updateLoc(rc);
     }
     beginEscape(rc);
-    Cats.placeDirtTowardCat(rc, cat.getLocation());
-    fleeFromCat(rc, cat.getLocation());
+    Cats.placeDirtTowardCat(rc, threat.getLocation());
+    fleeFromCat(rc, threat.getLocation());
     return true;
   }
 
@@ -150,17 +153,45 @@ public class RatKing {
     if (rc.getHealth() > Config.KING_CAT_FLEE_HEALTH) {
       return false;
     }
-    RobotInfo cat = Cats.nearestVisibleCat(rc);
-    if (cat == null) {
+    RobotInfo threat = nearestVisibleFleeThreat(rc);
+    if (threat == null) {
       return false;
     }
     if (!locationPublished) {
       updateLoc(rc);
     }
     beginEscape(rc);
-    Cats.placeDirtTowardCat(rc, cat.getLocation());
-    fleeFromCat(rc, cat.getLocation());
+    Cats.placeDirtTowardCat(rc, threat.getLocation());
+    fleeFromCat(rc, threat.getLocation());
     return true;
+  }
+
+  /** Cats remain the normal flee target; during backstabbing, visible enemy rats also trigger flee. */
+  private static RobotInfo nearestVisibleFleeThreat(RobotController rc) throws GameActionException {
+    RobotInfo cat = Cats.nearestVisibleCat(rc);
+    if (cat != null) {
+      return cat;
+    }
+    if (rc.getBackstabbingTeam() == null && rc.getRoundNum() < Config.BACKSTAB_ROUND) {
+      return null;
+    }
+
+    RobotInfo[] visible = rc.senseNearbyRobots(-1, rc.getTeam().opponent());
+    MapLocation origin = rc.getLocation();
+    RobotInfo nearest = null;
+    int bestDistance = Integer.MAX_VALUE;
+    for (int i = 0; i < visible.length; i++) {
+      UnitType type = visible[i].getType();
+      if (type != UnitType.BABY_RAT && type != UnitType.RAT_KING) {
+        continue;
+      }
+      int distance = origin.distanceSquaredTo(visible[i].getLocation());
+      if (nearest == null || distance < bestDistance) {
+        nearest = visible[i];
+        bestDistance = distance;
+      }
+    }
+    return nearest;
   }
 
   /**
@@ -720,7 +751,7 @@ public class RatKing {
     if (cost >= stopPrice && !KingFormation.requested()) {
       return false;
     }
-    // Try the map-center heading first, then retain the existing north-clockwise fallback order.
+    // Try the map-center heading first, then search nearby tiles around the king's 3x3 footprint.
     MapLocation center = rc.getLocation();
     Direction centerHeading =
         center.directionTo(new MapLocation(rc.getMapWidth() / 2, rc.getMapHeight() / 2));
@@ -733,11 +764,10 @@ public class RatKing {
       KingFormation.born(rc, ratSpawnLocation);
       return true;
     }
-    for (Direction direction : RobotPlayer.directions) {
-      if (direction == centerHeading) {
-        continue;
-      }
-      ratSpawnLocation = center.translate(2 * direction.dx, 2 * direction.dy);
+    int headingIndex = spawnRingIndex(centerHeading);
+    for (int offset : spawnRingOffsets) {
+      int directionIndex = (headingIndex + offset + ATTACK_DX.length) % ATTACK_DX.length;
+      ratSpawnLocation = center.translate(ATTACK_DX[directionIndex], ATTACK_DY[directionIndex]);
       if (rc.canBuildRat(ratSpawnLocation)) {
         rc.buildRat(ratSpawnLocation);
         KingFormation.born(rc, ratSpawnLocation);
@@ -745,6 +775,17 @@ public class RatKing {
       }
     }
     return false;
+  }
+
+  private static int spawnRingIndex(Direction direction) {
+    int targetX = 2 * direction.dx;
+    int targetY = 2 * direction.dy;
+    for (int i = 0; i < ATTACK_DX.length; i++) {
+      if (ATTACK_DX[i] == targetX && ATTACK_DY[i] == targetY) {
+        return i;
+      }
+    }
+    return 0;
   }
 
   static void updateLoc(RobotController rc) throws GameActionException {

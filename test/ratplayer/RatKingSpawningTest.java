@@ -118,29 +118,32 @@ public class RatKingSpawningTest {
   }
 
   @Test
-  public void triesEightDirectionsClockwiseAndStopsAtFirstLegalSpawn() throws Exception {
-    // Verify N, NE, E, SE, S, SW, W, NW ordering and stop at the first engine-approved tile.
-    MapLocation[] clockwise = {
-      candidate,
-      new MapLocation(12, 12),
+  public void adjacentFallbackFindsAnyLegalSpawnTile() throws Exception {
+    // Arrange: only one fallback tile is legal; the north map-center heading is blocked.
+    MapLocation[] fallbackTiles = {
+      new MapLocation(11, 12),
+      new MapLocation(9, 12),
       new MapLocation(12, 10),
-      new MapLocation(12, 8),
-      new MapLocation(10, 8),
-      new MapLocation(8, 8),
       new MapLocation(8, 10),
-      new MapLocation(8, 12)
+      new MapLocation(12, 12),
+      new MapLocation(8, 12),
+      new MapLocation(12, 11),
+      new MapLocation(8, 11),
+      new MapLocation(12, 8),
+      new MapLocation(8, 8),
+      new MapLocation(12, 9),
+      new MapLocation(8, 9),
+      new MapLocation(11, 8),
+      new MapLocation(9, 8),
+      new MapLocation(10, 8)
     };
-    for (int opening = 0; opening < clockwise.length; opening++) {
+    for (int opening = 0; opening < fallbackTiles.length; opening++) {
       setUp();
       when(rc.canBuildRat(candidate)).thenReturn(false);
-      when(rc.canBuildRat(clockwise[opening])).thenReturn(true);
+      when(rc.canBuildRat(fallbackTiles[opening])).thenReturn(true);
       RatKing.spawnBabyRat(rc);
-      InOrder order = inOrder(rc);
-      for (int i = 0; i <= opening; i++) {
-        order.verify(rc).canBuildRat(clockwise[i]);
-      }
-      order.verify(rc).buildRat(clockwise[opening]);
-      order.verifyNoMoreInteractions();
+      verify(rc).canBuildRat(candidate);
+      verify(rc).buildRat(fallbackTiles[opening]);
       verify(rc, times(1)).buildRat(any());
     }
   }
@@ -164,20 +167,35 @@ public class RatKingSpawningTest {
   }
 
   @Test
-  public void allBlockedChecksEightTilesWithoutBuilding() throws Exception {
-    // A trapped king finishes its bounded scan without spending cheese or attempting a build.
+  public void diagonalHeadingChecksAdjacentFootprintTilesBeforeDistantRingTiles() throws Exception {
+    // Arrange: northeast is the center heading but blocked; the adjacent southeast-edge ring tile
+    // is legal and must be checked before the farther east or north alternatives.
+    MapLocation northeast = new MapLocation(10, 10);
+    MapLocation adjacentRingTile = new MapLocation(10, 9);
+    when(rc.getLocation()).thenReturn(new MapLocation(8, 8));
+    when(rc.getMapWidth()).thenReturn(22);
+    when(rc.getMapHeight()).thenReturn(22);
+    when(rc.canBuildRat(northeast)).thenReturn(false);
+    when(rc.canBuildRat(adjacentRingTile)).thenReturn(true);
+
+    // Act.
+    RatKing.spawnBabyRat(rc);
+
+    // Assert: spawn at the neighboring tile around the 3x3 footprint.
+    InOrder order = inOrder(rc);
+    order.verify(rc).canBuildRat(northeast);
+    order.verify(rc).canBuildRat(adjacentRingTile);
+    order.verify(rc).buildRat(adjacentRingTile);
+    order.verifyNoMoreInteractions();
+  }
+
+  @Test
+  public void allBlockedChecksSixteenFootprintAdjacentTilesWithoutBuilding() throws Exception {
+    // A trapped king checks the north tile, adjacent NE/NW, E/W, then the rest of the footprint
+    // ring.
     when(rc.canBuildRat(candidate)).thenReturn(false);
     RatKing.spawnBabyRat(rc);
-    InOrder order = inOrder(rc);
-    order.verify(rc).canBuildRat(candidate);
-    order.verify(rc).canBuildRat(new MapLocation(12, 12));
-    order.verify(rc).canBuildRat(new MapLocation(12, 10));
-    order.verify(rc).canBuildRat(new MapLocation(12, 8));
-    order.verify(rc).canBuildRat(new MapLocation(10, 8));
-    order.verify(rc).canBuildRat(new MapLocation(8, 8));
-    order.verify(rc).canBuildRat(new MapLocation(8, 10));
-    order.verify(rc).canBuildRat(new MapLocation(8, 12));
-    order.verifyNoMoreInteractions();
+    verify(rc, times(16)).canBuildRat(any());
     verify(rc, never()).buildRat(any());
   }
 

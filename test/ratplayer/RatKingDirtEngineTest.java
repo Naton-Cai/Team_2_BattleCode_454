@@ -28,8 +28,9 @@ import org.junit.Test;
 /**
  * Instrumented engine checks for king dirt collection.
  *
- * <p>Spawn uses the action first, so these fixtures wall the eight spawn-ring tiles. Dirt is placed
- * on in-range tiles that are not spawn candidates. Named cases are in {@code .ai/test-cases.md}.
+ * <p>Spawn uses the action first, so these fixtures wall the spawn ring except for the two dirt
+ * targets. Recruitment is disabled to isolate dirt behavior. Named cases are in {@code
+ * .ai/test-cases.md}.
  */
 public class RatKingDirtEngineTest {
   private static final int KING_BYTECODE_LIMIT = 20000;
@@ -39,11 +40,17 @@ public class RatKingDirtEngineTest {
   private static final MapLocation SECOND_DIG = new MapLocation(10, 9);
   private static final MapLocation[] SPAWN_RING = {
     new MapLocation(8, 10),
+    new MapLocation(7, 10),
     new MapLocation(10, 10),
+    new MapLocation(10, 7),
     new MapLocation(10, 8),
     new MapLocation(10, 6),
+    new MapLocation(9, 6),
+    new MapLocation(7, 6),
     new MapLocation(8, 6),
     new MapLocation(6, 6),
+    new MapLocation(6, 7),
+    new MapLocation(6, 9),
     new MapLocation(6, 8),
     new MapLocation(6, 10)
   };
@@ -53,12 +60,14 @@ public class RatKingDirtEngineTest {
   private ByteArrayOutputStream output;
   private InternalRobot king;
   private int peakBytecodes;
+  private int babiesBefore;
 
   @After
   public void stopSandbox() {
     if (player != null) {
       player.matchEnded();
     }
+    Config.reset();
   }
 
   /**
@@ -75,10 +84,12 @@ public class RatKingDirtEngineTest {
 
     observeRound();
 
-    assertFalse(world.getDirt(FIRST_DIG));
+    assertFalse(
+        "first dig remains; babies=" + world.getTeamInfo().getNumBabyRats(Team.A),
+        world.getDirt(FIRST_DIG));
     assertTrue(world.isPassable(FIRST_DIG));
     assertEquals(dirtBefore + 1, world.getTeamInfo().getDirt(Team.A));
-    assertEquals(0, world.getTeamInfo().getNumBabyRats(Team.A));
+    assertEquals(babiesBefore, world.getTeamInfo().getNumBabyRats(Team.A));
     assertEquals(
         cheeseBefore
             - GameConstants.DIG_DIRT_CHEESE_COST
@@ -97,7 +108,9 @@ public class RatKingDirtEngineTest {
     world.setDirt(SECOND_DIG, true);
 
     observeRound();
-    assertFalse(world.getDirt(FIRST_DIG));
+    assertFalse(
+        "first dig remains; babies=" + world.getTeamInfo().getNumBabyRats(Team.A),
+        world.getDirt(FIRST_DIG));
     assertTrue(world.getDirt(SECOND_DIG));
     assertTrue(
         "First dig should leave action cooldown at or above the act limit",
@@ -111,7 +124,7 @@ public class RatKingDirtEngineTest {
     observeRound();
     assertFalse(world.getDirt(SECOND_DIG));
     assertEquals(2, world.getTeamInfo().getDirt(Team.A));
-    assertEquals(0, world.getTeamInfo().getNumBabyRats(Team.A));
+    assertEquals(babiesBefore, world.getTeamInfo().getNumBabyRats(Team.A));
   }
 
   /**
@@ -174,6 +187,15 @@ public class RatKingDirtEngineTest {
     maker.makeGameHeader();
     world = new GameWorld(map, providers, maker.getMatchMaker());
     world.backstab(Team.A);
+    for (int i = 0; i < Config.DEFAULT_MAX_BABY_RATS; i++) {
+      MapLocation location = new MapLocation(1 + i % 8, 1 + i / 8);
+      world.spawnRobot(1000 + i, UnitType.BABY_RAT, location, Direction.NORTH, 0, Team.A);
+      InternalRobot baby = world.getObjectInfo().getRobotByID(1000 + i);
+      baby.setMovementCooldownTurns(1000);
+      baby.setTurningCooldownTurns(1000);
+      baby.setActionCooldownTurns(1000);
+    }
+    babiesBefore = world.getTeamInfo().getNumBabyRats(Team.A);
     int current = world.getTeamInfo().getCheese(Team.A);
     world.getTeamInfo().addCheese(Team.A, 1000 - current);
     king = world.getObjectInfo().getRobotByID(1);

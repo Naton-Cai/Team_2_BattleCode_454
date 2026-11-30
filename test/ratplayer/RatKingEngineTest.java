@@ -348,7 +348,7 @@ public class RatKingEngineTest {
   public void occupiedFootprintTileAndTurningCooldownPreventIllegalActions() {
     start(new MapLocation(8, 8), Direction.NORTH, null);
     // Another robot blocks the far corner of the new footprint, not its center.
-    world.spawnRobot(200, UnitType.BABY_RAT, new MapLocation(9, 10), Direction.SOUTH, 0, Team.B);
+    world.spawnRobot(200, UnitType.BABY_RAT, new MapLocation(9, 10), Direction.SOUTH, 0, Team.A);
     king.setTurningCooldownTurns(20);
     round();
     assertEquals(new MapLocation(8, 8), king.getLocation());
@@ -450,7 +450,7 @@ public class RatKingEngineTest {
   public void homeTravelWaitsForOffCenterRobotThenUsesFreshLegality() throws Exception {
     start(new MapLocation(8, 8), Direction.NORTH, null);
     CheeseMines.publish(king.getController(), new MapLocation(8, 15));
-    world.spawnRobot(200, UnitType.BABY_RAT, new MapLocation(9, 10), Direction.SOUTH, 0, Team.B);
+    world.spawnRobot(200, UnitType.BABY_RAT, new MapLocation(9, 10), Direction.SOUTH, 0, Team.A);
     round();
     assertEquals(new MapLocation(8, 8), king.getLocation());
     assertEquals(Direction.NORTH, king.getDirection());
@@ -582,22 +582,21 @@ public class RatKingEngineTest {
   }
 
   @Test
-  public void engineActionCooldownThenBlockedNorthFallsBackClockwise() {
+  public void engineActionCooldownThenBlockedCenterSpawnUsesAdjacentRingTile() {
     start(new MapLocation(8, 8), Direction.NORTH, null);
     world.getTeamInfo().addCheese(Team.A, 1000);
     king.setMovementCooldownTurns(1000);
     king.setActionCooldownTurns(20);
     round();
     assertEquals(0, world.getTeamInfo().getNumBabyRats(Team.A));
-    // North is blocked; northeast is the first clockwise opening in the real engine.
-    world.setDirt(new MapLocation(8, 10), true);
+    // The center-facing northeast tile is occupied by the first baby; its nearest ring neighbor
+    // southeast of the footprint is the next legal spawn location.
     round();
     assertEquals(1, world.getTeamInfo().getNumBabyRats(Team.A));
     assertNotNull(world.getRobot(new MapLocation(10, 10)));
-    world.setDirt(new MapLocation(8, 10), false);
     round();
     assertEquals(2, world.getTeamInfo().getNumBabyRats(Team.A));
-    assertNotNull(world.getRobot(new MapLocation(8, 10)));
+    assertNotNull(world.getRobot(new MapLocation(10, 9)));
   }
 
   @Test

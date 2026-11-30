@@ -359,6 +359,26 @@ public class RatKingTest {
     assertEquals(1, RatKing.stalledTurns);
   }
 
+  /** During backstabbing, the existing flee policy also treats a visible enemy rat as a threat. */
+  @Test
+  public void biteAndFleePolicyMovesAwayFromEnemyRatDuringBackstabbing() throws Exception {
+    // Arrange: the king is cooperating with its cat-response policy enabled; a rival baby rat is
+    // south, and movement north is legal. Backstabbing activates the enemy-rat flee behavior.
+    Config.KING_CAT_RESPONSE_STRATEGY = Config.CatResponseStrategy.BITE_THEN_BLOCK_AND_FLEE;
+    rc.setBackstabbingTeam(Team.B);
+    rc.setNearbyRobots(new RobotInfo[] {enemyRat(10, 16)});
+    rc.setNearbyRobotsOnTeam(new RobotInfo[] {enemyRat(10, 16)});
+    rc.setCanMove(true);
+    rc.setSimulateMovement(true);
+
+    // Act.
+    boolean fled = RatKing.respondToCats(rc);
+
+    // Assert: the response handled the turn and issued the southward step away from the enemy.
+    assertTrue(fled);
+    assertTrue(rc.calls().contains("move:SOUTH"));
+  }
+
   @Test
   public void escapeDiscoveriesAreComparedFromFinalPositionAndOldOnesAreExcluded()
       throws Exception {
@@ -796,6 +816,11 @@ public class RatKingTest {
   private static RobotInfo cat(int x, int y) {
     return new RobotInfo(
         3, Team.NEUTRAL, UnitType.CAT, 4000, new MapLocation(x, y), Direction.SOUTH, 0, 0, null);
+  }
+
+  private static RobotInfo enemyRat(int x, int y) {
+    return new RobotInfo(
+        4, Team.B, UnitType.BABY_RAT, 100, new MapLocation(x, y), Direction.NORTH, 0, 0, null);
   }
 
   private static MapInfo cheese(int x, int y, int amount) {
