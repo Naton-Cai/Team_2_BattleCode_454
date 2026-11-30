@@ -14,12 +14,6 @@ public final class Config {
   /** Valid Range ≥ 0 and a multiple of 4. Zero stops ordinary births. */
   static final int DEFAULT_MAX_BABY_RATS = 32;
 
-  /** Aggression 0: today's ordinary baby cap. */
-  static final int DEFENSIVE_MAX_BABY_RATS = DEFAULT_MAX_BABY_RATS;
-
-  /** Aggression 1: no ordinary cap; spawn still respects MIN_CHEESE_RESERVE. */
-  static final int OFFENSIVE_MAX_BABY_RATS = Integer.MAX_VALUE - (Integer.MAX_VALUE % 4);
-
   /** Valid Range ≥ 0. */
   static final int DEFAULT_MIN_CHEESE_RESERVE = 200;
 
@@ -27,45 +21,23 @@ public final class Config {
   static final int DEFAULT_MIN_CHEESE_RESERVE_FOR_DIG = 800;
 
   /**
-   * Valid Range {@link #OFFENSIVE_BABY_CAT_FLEE_HEALTH}–{@link #DEFENSIVE_BABY_CAT_FLEE_HEALTH}
-   * (baby max HP). {@link #OFFENSIVE_BABY_CAT_FLEE_HEALTH} never flees on HP; {@link
-   * #DEFENSIVE_BABY_CAT_FLEE_HEALTH} always flees if that strategy is on.
+   * Valid Range 0–100 (baby max HP). 0 never flees on HP; 100 always flees if that strategy is on.
    */
   static final int DEFAULT_BABY_CAT_FLEE_HEALTH = 20;
 
   /**
-   * Valid Range {@link #OFFENSIVE_KING_CAT_FLEE_HEALTH}–{@link #DEFENSIVE_KING_CAT_FLEE_HEALTH}
-   * (king max HP). {@link #OFFENSIVE_KING_CAT_FLEE_HEALTH} never flees on HP; {@link
-   * #DEFENSIVE_KING_CAT_FLEE_HEALTH} always flees if that strategy is on.
+   * Valid Range 0–600 (king max HP). 0 never flees on HP; 600 always flees if that strategy is on.
    */
   static final int DEFAULT_KING_CAT_FLEE_HEALTH = 600;
 
-  /** Aggression 0: flee at max baby HP. */
-  static final int DEFENSIVE_BABY_CAT_FLEE_HEALTH = 100;
-
-  /** Aggression 1: never flee on HP. */
-  static final int OFFENSIVE_BABY_CAT_FLEE_HEALTH = 0;
-
-  /** Aggression 0: flee at max king HP. */
-  static final int DEFENSIVE_KING_CAT_FLEE_HEALTH = 600;
-
-  /** Aggression 1: never flee on HP. */
-  static final int OFFENSIVE_KING_CAT_FLEE_HEALTH = 0;
-
-  /** Valid Range 1–{@link #DEFENSIVE_BACKSTAB_ROUND} (game length). */
+  /** Valid Range 1–2000 (game length). */
   static final int KING_SPAWN_ROUND = 1100;
 
   /** Valid Range ≥ 1; used as {@code round % rate}. */
   static final int KING_SPAWN_RATE = 15;
 
-  /** Valid Range 1–{@link #DEFENSIVE_BACKSTAB_ROUND} (game length). */
+  /** Valid Range 1–2000 (game length). */
   static final int DEFAULT_BACKSTAB_ROUND = 1980;
-
-  /** Aggression 0: do not schedule a team backstab. */
-  static final int DEFENSIVE_BACKSTAB_ROUND = 2000;
-
-  /** Aggression 1: schedule a team backstab from round 1 (valid-range minimum). */
-  static final int OFFENSIVE_BACKSTAB_ROUND = 1;
 
   /** Round when this team initiates a backstab. */
   static int BACKSTAB_ROUND = DEFAULT_BACKSTAB_ROUND;
@@ -221,6 +193,20 @@ public final class Config {
   static PathingStrategy BABY_PATH_TO_CHEESE_STRATEGY = PathingStrategy.GREEDY;
 
   /**
+   * How an empty-handed rat in backstab steps toward a visible enemy king. DistBug seeks with
+   * greedy and follows a sensed wall, dirt, or map edge on the heading.
+   */
+  static PathingStrategy BABY_PATH_TO_ENEMY_KING_STRATEGY = PathingStrategy.DIST_BUG;
+
+  static final boolean DEFAULT_BABY_HUNT_IN_BACKSTAB = true;
+
+  /**
+   * When true, empty-handed babies in backstab hunt a visible enemy king instead of chasing cheese
+   * or wandering. Carrying above {@link #RAW_CHEESE_MINIMUM} still walks to our king.
+   */
+  static boolean BABY_HUNT_IN_BACKSTAB = DEFAULT_BABY_HUNT_IN_BACKSTAB;
+
+  /**
    * Which visible pile to chase.
    */
   static CheeseTargetStrategy BABY_CHEESE_TARGET_STRATEGY = CheeseTargetStrategy.NEAREST_VISIBLE;
@@ -282,6 +268,8 @@ public final class Config {
     BABY_ACTION_ORDER = DEFAULT_BABY_ACTION_ORDER;
     BABY_PATH_TO_KING_STRATEGY = PathingStrategy.DIST_BUG;
     BABY_PATH_TO_CHEESE_STRATEGY = PathingStrategy.GREEDY;
+    BABY_PATH_TO_ENEMY_KING_STRATEGY = PathingStrategy.DIST_BUG;
+    BABY_HUNT_IN_BACKSTAB = DEFAULT_BABY_HUNT_IN_BACKSTAB;
     BABY_CHEESE_TARGET_STRATEGY = CheeseTargetStrategy.NEAREST_VISIBLE;
     BABY_CAT_RESPONSE_STRATEGY = DEFAULT_BABY_CAT_RESPONSE_STRATEGY;
     KING_CAT_RESPONSE_STRATEGY = DEFAULT_KING_CAT_RESPONSE_STRATEGY;
