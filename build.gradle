@@ -30,7 +30,7 @@ sourceSets {
     scala.destinationDirectory.set(file("$buildDir/classes"))
   }
   test {
-    java.srcDirs = ["test", "scripts/player-overlays"]
+    java.srcDirs = ["test"]
     java.includes = ["**/*.java"]
     java.destinationDirectory.set(file("$buildDir/tests"))
     scala.srcDirs = ["test"]

@@ -313,10 +313,6 @@ public class BabyRat {
     return chebyshev <= 1 + kingRadius;
   }
 
-  private static boolean inKingFootprint(MapLocation location, MapLocation kingCenter) {
-    return Math.max(Math.abs(location.x - kingCenter.x), Math.abs(location.y - kingCenter.y)) <= 1;
-  }
-
   /**
    * Closest visible tile that holds cheese. Equal distances keep the earlier sense result, which
    * preserves the engine's sense order.
