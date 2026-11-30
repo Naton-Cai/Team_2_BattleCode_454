@@ -233,6 +233,8 @@ public class KingFormationEngineTest {
     start();
     cheese(100);
     round(); // Initialize instrumented robot classes on their own turn first.
+    world.backstab(Team.A); // Enable the defense call while the king is spawning.
+    disableKingCatResponse(); // The raider would otherwise trigger the king's flee policy first.
     InternalRobot king = world.getObjectInfo().getRobotByID(1);
     MapLocation threat = king.getLocation().translate(3, 0);
     // The threat is close enough to call about, but outside bite range. The king can spawn.
@@ -288,6 +290,15 @@ public class KingFormationEngineTest {
     Field hunt = robotClass(id, "ratplayer.Config").getDeclaredField("BABY_HUNT_IN_BACKSTAB");
     hunt.setAccessible(true);
     hunt.setBoolean(null, false);
+  }
+
+  /** The fixture tests spawn and squeak ordering, so the raider must not consume the king's turn. */
+  @SuppressWarnings({"rawtypes", "unchecked"})
+  private void disableKingCatResponse() throws Exception {
+    Field response =
+        robotClass(1, "ratplayer.Config").getDeclaredField("KING_CAT_RESPONSE_STRATEGY");
+    response.setAccessible(true);
+    response.set(null, Enum.valueOf((Class) response.getType(), "NONE"));
   }
 
   private int runUntilKing(InternalRobot leader, int limit) {

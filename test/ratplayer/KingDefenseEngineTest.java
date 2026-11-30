@@ -241,7 +241,7 @@ public class KingDefenseEngineTest {
   }
 
   @Test
-  public void catRevealedByDefenseTurnStillTakesPriorityOverRaider() {
+  public void catRevealedByDefenseTurnStillAllowsBackstabBite() {
     MapLocation cat = new MapLocation(10, 6);
     start(
         Team.A,
@@ -254,8 +254,12 @@ public class KingDefenseEngineTest {
         body(4, Team.B, UnitType.BABY_RAT, RAIDER, Direction.WEST));
     world.backstab(Team.B);
     assertEquals(0, Cats.detectCats(robot(2).getController()).length);
+
+    // The defense turn rotates the baby and reveals the cat. With catsOnly removed, the normal
+    // backstab attack still bites the raider before the cat response runs.
     round("cat revealed after turning toward raider");
-    assertEquals(100, robot(4).getHealth());
+
+    assertEquals(90, robot(4).getHealth());
   }
 
   @Test

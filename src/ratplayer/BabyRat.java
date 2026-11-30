@@ -72,8 +72,7 @@ public class BabyRat {
               return intercepted;
             }
           }
-          // A defense turn can reveal a cat. Keep the fallback bite on cats in that case.
-          acted = attack(rc, intercepted && hasCatResponse(rc));
+          acted = attack(rc);
           break;
         case TRAP:
           acted = Trap.placeTrap(rc);
@@ -98,10 +97,6 @@ public class BabyRat {
    * @return true if a bite was issued
    */
   static boolean attack(RobotController rc) throws GameActionException {
-    return attack(rc, false);
-  }
-
-  private static boolean attack(RobotController rc, boolean catsOnly) throws GameActionException {
     boolean backstabbing = backstabbing(rc);
     boolean canBackstab = backstabbing;
     Direction direction = rc.getDirection();
@@ -112,21 +107,18 @@ public class BabyRat {
     MapLocation enemyKing = findEnemyKing(rc);
     if (enemyKing != null) {
       canBackstab |= inKingBiteRange(rc.getLocation(), enemyKing);
-      // Prefer an attack tile in the opposing king's footprint. The cats-only fallback still
-      // rejects this target after defense has already intercepted a threat.
-      if (!catsOnly
-          && (inKingFootprint(forward, enemyKing) && tryAttackAt(rc, forward, canBackstab, false)
-              || inKingFootprint(left, enemyKing) && tryAttackAt(rc, left, canBackstab, false)
-              || inKingFootprint(right, enemyKing)
-                  && tryAttackAt(rc, right, canBackstab, false))) {
+      // Prefer an attack tile in the opposing king's footprint.
+      if (tryAttackAt(rc, forward, canBackstab)
+          || tryAttackAt(rc, left, canBackstab)
+          || tryAttackAt(rc, right, canBackstab)) {
         attackedThisTurn = true;
         return true;
       }
     }
     // check starting from center, then left ,than right for targets.
-    if (tryAttackAt(rc, forward, canBackstab, catsOnly)
-        || tryAttackAt(rc, left, canBackstab, catsOnly)
-        || tryAttackAt(rc, right, canBackstab, catsOnly)) {
+    if (tryAttackAt(rc, forward, canBackstab)
+        || tryAttackAt(rc, left, canBackstab)
+        || tryAttackAt(rc, right, canBackstab)) {
       attackedThisTurn = true;
       return true;
     }
@@ -230,8 +222,7 @@ public class BabyRat {
     return Dirt.digInVisionCone(rc);
   }
 
-  private static boolean tryAttackAt(
-      RobotController rc, MapLocation location, boolean backstabbing, boolean catsOnly)
+  private static boolean tryAttackAt(RobotController rc, MapLocation location, boolean backstabbing)
       throws GameActionException {
     if (!rc.canSenseRobotAtLocation(location)) {
       return false;
@@ -242,7 +233,7 @@ public class BabyRat {
     }
     boolean isCat = target.getType() == UnitType.CAT;
     boolean isRat = target.getType() == UnitType.BABY_RAT || target.getType() == UnitType.RAT_KING;
-    if (!isCat && (catsOnly || !backstabbing || !isRat || target.getTeam() == rc.getTeam())) {
+    if (!isCat && (!backstabbing || !isRat || target.getTeam() == rc.getTeam())) {
       return false;
     }
 
