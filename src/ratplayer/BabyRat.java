@@ -97,8 +97,7 @@ public class BabyRat {
    * @return true if a bite was issued
    */
   static boolean attack(RobotController rc) throws GameActionException {
-    boolean backstabbing = backstabbing(rc);
-    boolean canBackstab = backstabbing;
+    boolean canBackstab = backstabbing(rc);
     Direction direction = rc.getDirection();
     MapLocation center = rc.getLocation();
     MapLocation forward = center.add(direction);
@@ -107,13 +106,6 @@ public class BabyRat {
     MapLocation enemyKing = findEnemyKing(rc);
     if (enemyKing != null) {
       canBackstab |= inKingBiteRange(rc.getLocation(), enemyKing);
-      // Prefer an attack tile in the opposing king's footprint.
-      if (tryAttackAt(rc, forward, canBackstab)
-          || tryAttackAt(rc, left, canBackstab)
-          || tryAttackAt(rc, right, canBackstab)) {
-        attackedThisTurn = true;
-        return true;
-      }
     }
     // check starting from center, then left ,than right for targets.
     if (tryAttackAt(rc, forward, canBackstab)
