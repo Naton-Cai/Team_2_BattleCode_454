@@ -61,6 +61,10 @@ public class RatKing {
     }
     validateHome(rc);
     identifyCheeseMines(rc);
+    tryEmergencyKingSpawn(rc);
+    // Give an endangered solo king's chosen birth the action and squeak slot before defense.
+    boolean emergencySpawnPending = emergencyKingRequestRound >= 0 && KingFormation.requested();
+    boolean emergencySpawned = emergencySpawnPending && spawnBabyRat(rc);
     // Snapshot before cat flee or home travel changes readiness; a successful step is preferred.
     boolean cannotFlee = cannotFlee(rc);
     boolean fled = respondToCats(rc);
@@ -86,8 +90,7 @@ public class RatKing {
     if (!attacked && cannotFlee) {
       attacked = attackAdjacentCat(rc);
     }
-    tryEmergencyKingSpawn(rc);
-    if (!fled && !attacked && !spawnBabyRat(rc)) {
+    if (!emergencySpawnPending && !emergencySpawned && !fled && !attacked && !spawnBabyRat(rc)) {
       Dirt.digAroundKing(rc);
     }
     updateKingSpawn(rc);
@@ -727,7 +730,7 @@ public class RatKing {
    * enough cheese to support two kings. The chosen still needs to form and become a king normally.
    */
   static boolean tryEmergencyKingSpawn(RobotController rc) throws GameActionException {
-    int emergencyCheese = 2 * Config.ALLOCATED_CHEESE_PER_KING;
+    int emergencyCheese = 400;
     if (rc.getHealth() > Config.KING_EMERGENCY_SPAWN_HEALTH
         || rc.getGlobalCheese() < emergencyCheese) {
       return false;

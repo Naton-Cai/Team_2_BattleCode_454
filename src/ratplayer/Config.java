@@ -37,7 +37,7 @@ public final class Config {
   static final int KING_SPAWN_RATE = 15;
 
   /** At or below this health, the sole surviving king may request an emergency replacement. */
-  static final int KING_EMERGENCY_SPAWN_HEALTH = 400;
+  static final int KING_EMERGENCY_SPAWN_HEALTH = 250;
 
   /** Valid Range 1–2000 (game length). */
   static final int DEFAULT_BACKSTAB_ROUND = 1980;
