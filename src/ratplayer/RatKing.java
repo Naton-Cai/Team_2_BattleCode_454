@@ -39,6 +39,7 @@ public class RatKing {
   private static MapLocation escapeHome;
   private static boolean handledCatsThisTurn;
   private static int targetKings = 0;
+  static int emergencyKingRequestRound = -1;
 
   /**
    * The 16 tiles around a 3x3 king, clockwise from north. Each has Chebyshev distance 2 from the
@@ -85,6 +86,7 @@ public class RatKing {
     if (!attacked && cannotFlee) {
       attacked = attackAdjacentCat(rc);
     }
+    tryEmergencyKingSpawn(rc);
     if (!fled && !attacked && !spawnBabyRat(rc)) {
       Dirt.digAroundKing(rc);
     }
@@ -710,20 +712,60 @@ public class RatKing {
 
   /** Compare the target king count with the fresh shared-array records to dermine how many kings to spawn. */
   static void assessForKingSpawn(RobotController rc, int targetKings) throws GameActionException {
-    int currentKings = 0;
     int round = rc.getRoundNum();
-    // Count only active records so expired king slots do not block a replacement.
-    for (int id = 0; id < KingRegistry.CAPACITY; id++) {
-      if (KingRegistry.read(rc, id, round) != null) {
-        currentKings++;
-      }
-    }
+    int currentKings = countActiveKings(rc, round);
     // Request at most one chosen birth per Turn interval until the target is reached.
     if (currentKings < targetKings
         && !KingFormation.requested()
         && rc.getRoundNum() % Config.KING_SPAWN_RATE == 0) {
       requestKingFormation();
     }
+  }
+
+  /**
+   * Request a chosen birth immediately when the only active king is in danger and the team has
+   * enough cheese to support two kings. The chosen still needs to form and become a king normally.
+   */
+  static boolean tryEmergencyKingSpawn(RobotController rc) throws GameActionException {
+    int emergencyCheese = 2 * Config.ALLOCATED_CHEESE_PER_KING;
+    if (rc.getHealth() > Config.KING_EMERGENCY_SPAWN_HEALTH
+        || rc.getGlobalCheese() < emergencyCheese) {
+      return false;
+    }
+    int round = rc.getRoundNum();
+    int currentKings = countActiveKings(rc, round);
+    if (currentKings != 1) {
+      if (currentKings > 1) {
+        emergencyKingRequestRound = -1;
+      }
+      return false;
+    }
+    if (KingFormation.requested()) {
+      if (emergencyKingRequestRound < 0) {
+        emergencyKingRequestRound = round;
+      }
+      return false;
+    }
+    if (emergencyKingRequestRound >= 0) {
+      if (round - emergencyKingRequestRound <= Config.FORMATION_TIMEOUT_ROUNDS) {
+        return false;
+      }
+      emergencyKingRequestRound = -1;
+    }
+    requestKingFormation();
+    emergencyKingRequestRound = round;
+    return true;
+  }
+
+  /** Count only fresh registry records so expired king slots do not block replacement. */
+  private static int countActiveKings(RobotController rc, int round) throws GameActionException {
+    int currentKings = 0;
+    for (int id = 0; id < KingRegistry.CAPACITY; id++) {
+      if (KingRegistry.read(rc, id, round) != null) {
+        currentKings++;
+      }
+    }
+    return currentKings;
   }
 
   // Ordinary births obey the population cap; requested formation births still obey the reserve.

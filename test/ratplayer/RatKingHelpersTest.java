@@ -34,11 +34,13 @@ public class RatKingHelpersTest {
     RobotPlayer.turnCount = 0;
     RobotPlayer.rng.setSeed(6147);
     RatKing.kingRegistry = new KingRegistry();
+    RatKing.emergencyKingRequestRound = -1;
     RatKing.locationPublished = false;
     RatKing.resetHome();
     Trap.startofBackStabbing = 0;
     rc = new TestRobotController();
     rc.setUnitType(UnitType.RAT_KING);
+    rc.setHealth(UnitType.RAT_KING.health);
     rc.setLocation(new MapLocation(10, 10));
     rc.setMapWidth(60);
     rc.setMapHeight(60);
@@ -283,6 +285,87 @@ public class RatKingHelpersTest {
 
     RatKing.assessForKingSpawn(rc, 0);
 
+    assertFalse(KingFormation.requested());
+  }
+
+  @Test
+  public void lowHealthSoloKingImmediatelyRequestsAtTwoKingCheeseThreshold() throws Exception {
+    // Arrange: this is the only fresh king, exactly at the health and cheese limits. Use a
+    // non-rate round to prove the emergency request does not wait for ordinary spawn scheduling.
+    rc.setRoundNum(RATE_ROUND + 1);
+    rc.setHealth(Config.KING_EMERGENCY_SPAWN_HEALTH);
+    rc.setGlobalCheese(2 * Config.ALLOCATED_CHEESE_PER_KING);
+    assertTrue(RatKing.kingRegistry.publish(rc));
+
+    // Act: a chosen birth is the first step toward replacing the sole endangered king.
+    assertTrue(RatKing.tryEmergencyKingSpawn(rc));
+
+    // Assert: the request is queued immediately and is not duplicated on the next eligible turn.
+    assertTrue(KingFormation.requested());
+    KingFormation.reset(); // Simulate that the chosen birth consumed the pending request.
+    assertFalse(RatKing.tryEmergencyKingSpawn(rc));
+  }
+
+  @Test
+  public void emergencyKingSpawnCanRetryAfterFormationTimeout() throws Exception {
+    rc.setRoundNum(RATE_ROUND + 1);
+    rc.setHealth(Config.KING_EMERGENCY_SPAWN_HEALTH);
+    rc.setGlobalCheese(2 * Config.ALLOCATED_CHEESE_PER_KING);
+    assertTrue(RatKing.kingRegistry.publish(rc));
+    assertTrue(RatKing.tryEmergencyKingSpawn(rc));
+    KingFormation.reset(); // The first chosen birth failed; no request remains pending.
+
+    rc.setRoundNum(RATE_ROUND + 2 + Config.FORMATION_TIMEOUT_ROUNDS);
+    assertTrue(RatKing.kingRegistry.publish(rc));
+
+    assertTrue(RatKing.tryEmergencyKingSpawn(rc));
+    assertTrue(KingFormation.requested());
+  }
+
+  @Test
+  public void ratKingRunChecksEmergencySpawnOutsideOrdinarySpawnSchedule() throws Exception {
+    // Arrange: RatKing.run publishes this king's live record before its spawn checks. This is a
+    // non-rate round, but health and cheese meet the emergency conditions.
+    rc.setMovementReady(false);
+    rc.setRoundNum(RATE_ROUND + 1);
+    rc.setHealth(Config.KING_EMERGENCY_SPAWN_HEALTH);
+    rc.setGlobalCheese(2 * Config.ALLOCATED_CHEESE_PER_KING);
+
+    // Act: execute one bounded king turn.
+    RatKing.run(rc);
+
+    // Assert: the normal turn path queued formation without waiting for a rate round.
+    assertTrue(KingFormation.requested());
+  }
+
+  @Test
+  public void emergencyKingSpawnRequiresHealthAtOrBelowLimit() throws Exception {
+    rc.setHealth(Config.KING_EMERGENCY_SPAWN_HEALTH + 1);
+    rc.setGlobalCheese(2 * Config.ALLOCATED_CHEESE_PER_KING);
+    assertTrue(RatKing.kingRegistry.publish(rc));
+
+    assertFalse(RatKing.tryEmergencyKingSpawn(rc));
+    assertFalse(KingFormation.requested());
+  }
+
+  @Test
+  public void emergencyKingSpawnRequiresCheeseForTwoKings() throws Exception {
+    rc.setHealth(Config.KING_EMERGENCY_SPAWN_HEALTH);
+    rc.setGlobalCheese(2 * Config.ALLOCATED_CHEESE_PER_KING - 1);
+    assertTrue(RatKing.kingRegistry.publish(rc));
+
+    assertFalse(RatKing.tryEmergencyKingSpawn(rc));
+    assertFalse(KingFormation.requested());
+  }
+
+  @Test
+  public void emergencyKingSpawnRequiresExactlyOneFreshKing() throws Exception {
+    rc.setHealth(Config.KING_EMERGENCY_SPAWN_HEALTH);
+    rc.setGlobalCheese(2 * Config.ALLOCATED_CHEESE_PER_KING);
+    assertTrue(RatKing.kingRegistry.publish(rc));
+    publishKingAt(new MapLocation(12, 10));
+
+    assertFalse(RatKing.tryEmergencyKingSpawn(rc));
     assertFalse(KingFormation.requested());
   }
 

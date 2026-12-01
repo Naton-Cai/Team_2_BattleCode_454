@@ -255,6 +255,31 @@ public class KingFormationEngineTest {
     throw new AssertionError("Expected a chosen newborn");
   }
 
+  @Test
+  public void criticallyDamagedSoloKingBuildsChosenReplacement() throws Exception {
+    start();
+    cheese(100);
+    round(); // Initialize instrumented robot classes and publish the sole king's registry record.
+    InternalRobot king = world.getObjectInfo().getRobotByID(1);
+    king.addHealth(150 - king.getHealth());
+    cheese(2 * Config.ALLOCATED_CHEESE_PER_KING);
+
+    // The emergency check runs before the king's baby-spawn attempt, so this birth is chosen.
+    round();
+
+    InternalRobot chosen = null;
+    for (InternalRobot robot : world.getAllRobots(Team.A, 0)) {
+      if (robot.getType() == UnitType.BABY_RAT) {
+        chosen = robot;
+        break;
+      }
+    }
+    assertNotNull("A low-health solo king should build its chosen replacement", chosen);
+    Message[] calls = chosen.getController().readSqueaks(world.getCurrentRound());
+    assertEquals(1, calls.length);
+    assertEquals(KingFormation.CHOSEN, KingFormation.tagOf(calls[0].getBytes()));
+  }
+
   /** Spawn volunteers, request a formation with cap zero, and return the chosen's ID. */
   private int requestWith(MapLocation[] babies) throws Exception {
     start();
